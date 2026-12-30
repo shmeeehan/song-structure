@@ -1,37 +1,30 @@
-# VST template
+# Song Structure
 
-A starting point for VST3 audio effects for Ableton Live on Windows. It includes a small working filter, sound tests,
-a web page for trying drafts, and an automatic Windows build.
+A VST3 plugin for Ableton Live 12 on Windows. Pick a genre, generate a song structure with call and response,
+then create it in the open project as named tracks, clips and locators.
 
-## Start a new plugin
+## Get it
 
-1. On this page, click **Use this template → Create a new repository**. Give it a short name such as `tape-stop` and make it Public.
-2. If Claude's GitHub app only has access to selected repositories, add the new one in GitHub under **Settings → Applications → Claude → Configure**.
-3. Start a new Claude chat with the plugin idea and the link to the new repository.
+1. Open the **Actions** tab and click the latest run with a green tick.
+2. Under **Artifacts**, download **Windows plugin** and extract it.
+3. Follow `Install.txt` inside. There are two parts to copy: the plugin, and a helper script that lets it change the project.
 
-## How a plugin gets made
-
-1. **Idea:** agree on what it does, its controls and what "done" means.
-2. **Drafts:** try versions on a web page. Work stays on the `drafts` branch, and nothing is built for Ableton.
-3. **Approval:** pick a draft.
-4. **Build:** the approved draft goes to `main`, and GitHub builds and checks the Windows plugin.
-5. **Ableton check:** loading, automation, saving and CPU load. Changes to the sound go back to step 2.
-
-## What is where
+## How it works
 
 | File | What it is |
 |---|---|
-| `src/Engine.h` | All of the sound and the list of controls. Usually the only code to change |
-| `src/Plugin.cpp` | Connects the engine to Ableton. Builds its window from the list of controls |
-| `plugin.json` | Name, version, colour and identity codes |
-| `tests/test_sound.py` | Sound checks. The second half is specific to each effect |
-| `web/page/` | The draft page. Builds its knobs from the list of controls |
-| `tools/setup.py` | Names a new plugin: `python3 tools/setup.py "Tape Stop" --accent "#ff8a3d"` |
-| `tools/new_draft.py` | Tests the engine and adds it to the draft page: `python3 tools/new_draft.py 0.2 "Longer tail"` |
+| `web/page/structure.js` | The generator: genres, sections, parts, call and response |
+| `web/page/index.html` | The window. The same page works in a browser for trying drafts |
+| `src/Plugin.cpp` | Shows the page in Ableton, saves the song with the project and follows the playhead |
+| `helper/SongStructure` | The Ableton script that creates tracks, clips and locators |
+| `tests/` | `node tests/test_structure.js` and `python3 tests/test_helper.py` |
 
-The tools need Python with numpy, g++, clang, lld and Node on Linux. The template is for audio effects. Instruments, which are played with MIDI, need extra work.
+The plugin and the script talk through two small files in `%APPDATA%\shmeeehan\Song Structure`. Placeholder audio is kept
+there too, so do not delete that folder while projects still use the placeholders.
 
-**After a plugin is in use, never change** its codes and company in `plugin.json`, or the `id` of a control in `src/Engine.h`. Saved Ableton sets depend on them.
+Work happens on the `drafts` branch. Merging into `main` builds the plugin.
+
+**After the plugin is in use, never change** the codes and company in `plugin.json`. Saved Ableton projects depend on them.
 
 ## Licence
 

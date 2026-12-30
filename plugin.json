@@ -1,9 +1,9 @@
 {
-  "name": "Starter Filter",
-  "version": "0.1.0",
-  "accent": "#5ad1b8",
+  "name": "Song Structure",
+  "version": "0.3.0",
+  "accent": "#ff9d8a",
   "company": "shmeeehan",
   "manufacturerCode": "Shmn",
-  "pluginCode": "Strt",
-  "categories": "Fx"
+  "pluginCode": "Mcfm",
+  "categories": "Fx Tools"
 }

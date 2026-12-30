@@ -4,7 +4,7 @@ name: Build plugin
 on:
   push:
     branches: [main]
-    paths-ignore: ["web/**", "**.md"]
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 permissions:
@@ -21,9 +21,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test the generator and the Ableton helper
+        run: |
+          node tests/test_structure.js
+          python tests/test_helper.py
+
+      - name: Get the web view library
+        run: nuget install Microsoft.Web.WebView2 -Version 1.0.3485.44 -OutputDirectory packages
+
       - name: Compile
         run: |
-          cmake -S . -B build
+          cmake -S . -B build -DJUCE_WEBVIEW2_PACKAGE_LOCATION="$(cygpath -m "$PWD/packages")"
           cmake --build build --config Release --target Plugin_VST3 --parallel 3
 
       - name: Check it behaves in a plugin host
@@ -38,6 +46,8 @@ jobs:
         run: |
           mkdir out
           cp -r build/Plugin_artefacts/Release/VST3/*.vst3 out/
+          cp -r helper/SongStructure out/
+          cp helper/Install.txt out/
 
       - uses: actions/upload-artifact@v7
         with:

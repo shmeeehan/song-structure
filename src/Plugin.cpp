@@ -1,44 +1,18 @@
-// Connects Engine.h to Ableton: controls, saving and the window. A new effect rarely needs changes here.
+// Song Structure inside Ableton. Sound passes through untouched. The window is the page in web/page, and this file
+// connects that page to the project: saving, the playhead, and the files shared with the helper script.
 #include <juce_audio_processors/juce_audio_processors.h>
-#include "Engine.h"
-
-namespace
-{
-const juce::Colour background { 0xff17181c }, track { 0xff34363e }, accent { (juce::uint32) PLUGIN_ACCENT }, text { 0xfff2f0ec };
-
-double toValue (const fx::Param& p, double n)
-{
-    return p.logarithmic ? p.min * std::pow (p.max / p.min, n) : p.min + n * (p.max - p.min);
-}
-
-double toNormal (const fx::Param& p, double v)
-{
-    return p.logarithmic ? std::log (v / p.min) / std::log (p.max / p.min) : (v - p.min) / (p.max - p.min);
-}
-
-juce::String show (const fx::Param& p, double v)
-{
-    if (p.max - p.min > 500.0 && v >= 100.0)
-        return juce::String (juce::roundToInt (v));
-    return juce::String (v, p.max - p.min > 10.0 ? 1 : 2);
-}
-}
+#include <juce_gui_extra/juce_gui_extra.h>
+#include <BinaryData.h>
 
 class PluginProcessor final : public juce::AudioProcessor
 {
 public:
     PluginProcessor()
         : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
-                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-          state (*this, nullptr, "State", createParameters())
-    {
-        for (int i = 0; i < fx::numParams; ++i)
-            values[(size_t) i] = state.getRawParameterValue (fx::params[i].id);
-    }
+                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)) {}
 
-    void prepareToPlay (double sampleRate, int) override { update(); engine.prepare (sampleRate); }
-    void releaseResources() override                     {}
-    void reset() override                                { engine.reset(); }
+    void prepareToPlay (double, int) override  {}
+    void releaseResources() override           {}
 
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override
     {
@@ -48,22 +22,14 @@ public:
     }
 
     using AudioProcessor::processBlock;
-    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override
     {
-        const juce::ScopedNoDenormals noDenormals;
-        if (buffer.getNumChannels() == 0)
-            return;
-
-        update();
         if (auto* head = getPlayHead())
             if (const auto position = head->getPosition())
-                engine.setTransport (position->getBpm().orFallback (120.0),
-                                     position->getPpqPosition().orFallback (0.0),
-                                     position->getIsPlaying());
-
-        engine.process (buffer.getWritePointer (0),
-                        buffer.getWritePointer (buffer.getNumChannels() > 1 ? 1 : 0),
-                        buffer.getNumSamples());
+            {
+                beat = position->getPpqPosition().orFallback (0.0);
+                playing = position->getIsPlaying();
+            }
     }
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -71,7 +37,7 @@ public:
     const juce::String getName() const override                 { return JucePlugin_Name; }
     bool acceptsMidi() const override                           { return false; }
     bool producesMidi() const override                          { return false; }
-    double getTailLengthSeconds() const override                { return fx::tailSeconds; }
+    double getTailLengthSeconds() const override                { return 0.0; }
     int getNumPrograms() override                               { return 1; }
     int getCurrentProgram() override                            { return 0; }
     void setCurrentProgram (int) override                       {}
@@ -80,122 +46,168 @@ public:
 
     void getStateInformation (juce::MemoryBlock& destination) override
     {
-        if (const auto xml = state.copyState().createXml())
-            copyXmlToBinary (*xml, destination);
+        const auto text = getSong();
+        destination.replaceAll (text.toRawUTF8(), text.getNumBytesAsUTF8());
     }
 
     void setStateInformation (const void* data, int size) override
     {
-        if (const auto xml = getXmlFromBinary (data, size))
-            if (xml->hasTagName (state.state.getType()))
-                state.replaceState (juce::ValueTree::fromXml (*xml));
+        const juce::ScopedLock guard (lock);
+        song = juce::String::fromUTF8 (static_cast<const char*> (data), size);
+        ++loads;
     }
 
-    juce::AudioProcessorValueTreeState state;
+    juce::String getSong() const   { const juce::ScopedLock guard (lock); return song; }
+
+    void setSong (const juce::String& text)
+    {
+        {
+            const juce::ScopedLock guard (lock);
+            if (song == text)
+                return;
+            song = text;
+        }
+        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+    }
+
+    std::atomic<double> beat { 0.0 };
+    std::atomic<bool> playing { false };
+    std::atomic<int> loads { 0 };   // goes up when the project hands over a saved song
 
 private:
-    void update()
-    {
-        for (int i = 0; i < fx::numParams; ++i)
-            engine.set (i, *values[(size_t) i]);
-    }
-
-    static juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
-    {
-        juce::AudioProcessorValueTreeState::ParameterLayout layout;
-        for (const auto& p : fx::params)
-        {
-            const juce::ParameterID id { p.id, 1 };
-            if (p.toggle)
-            {
-                layout.add (std::make_unique<juce::AudioParameterBool> (id, p.name, p.initial > 0.5));
-                continue;
-            }
-            juce::NormalisableRange<float> range {
-                (float) p.min, (float) p.max,
-                [p] (float, float, float n) { return (float) toValue (p, n); },
-                [p] (float, float, float v) { return (float) toNormal (p, v); },
-                [p] (float, float, float v) { return juce::jlimit ((float) p.min, (float) p.max, v); } };
-            layout.add (std::make_unique<juce::AudioParameterFloat> (id, p.name, range, (float) p.initial,
-                juce::AudioParameterFloatAttributes().withLabel (p.unit)
-                    .withStringFromValueFunction ([p] (float v, int) { return show (p, v); })));
-        }
-        return layout;
-    }
-
-    std::array<std::atomic<float>*, (size_t) fx::numParams> values {};
-    fx::Engine engine;
+    juce::CriticalSection lock;
+    juce::String song;              // the page's own text (JSON), kept as it is
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
 
-class PluginEditor final : public juce::AudioProcessorEditor
+class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    explicit PluginEditor (PluginProcessor& p) : AudioProcessorEditor (p)
+    explicit PluginEditor (PluginProcessor& p) : AudioProcessorEditor (p), plugin (p)
     {
-        for (const auto& param : fx::params)
+        const auto options = makeOptions();
+        if (juce::WebBrowserComponent::areOptionsSupported (options))
         {
-            if (param.toggle)
-            {
-                auto* b = buttons.add (new juce::ToggleButton (param.name));
-                b->setColour (juce::ToggleButton::textColourId, text);
-                b->setColour (juce::ToggleButton::tickColourId, accent);
-                b->setColour (juce::ToggleButton::tickDisabledColourId, text.withAlpha (0.5f));
-                addAndMakeVisible (b);
-                buttonLinks.add (new juce::AudioProcessorValueTreeState::ButtonAttachment (p.state, param.id, *b));
-                continue;
-            }
-            auto* k = knobs.add (new juce::Slider (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow));
-            k->setColour (juce::Slider::rotarySliderFillColourId, accent);
-            k->setColour (juce::Slider::rotarySliderOutlineColourId, track);
-            k->setColour (juce::Slider::thumbColourId, text);
-            k->setColour (juce::Slider::textBoxTextColourId, text);
-            k->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-            k->setTitle (param.name);
-            addAndMakeVisible (k);
-            knobLinks.add (new juce::AudioProcessorValueTreeState::SliderAttachment (p.state, param.id, *k));
-            k->setTextValueSuffix (" " + juce::String (param.unit));
-            k->setDoubleClickReturnValue (true, param.initial);
-
-            auto* l = labels.add (new juce::Label ({}, param.name));
-            l->setJustificationType (juce::Justification::centred);
-            l->setColour (juce::Label::textColourId, text);
-            addAndMakeVisible (l);
+            browser = std::make_unique<juce::WebBrowserComponent> (options);
+            addAndMakeVisible (*browser);
+            browser->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
         }
-        columns = juce::jlimit (1, 4, juce::jmax (knobs.size(), 1));
-        rows = (knobs.size() + columns - 1) / columns;
-        setSize (juce::jmax (240, 40 + columns * 130), 64 + rows * 170 + (buttons.isEmpty() ? 0 : 40 + 34 * ((buttons.size() - 1) / columns)));
+        setResizable (true, true);
+        setResizeLimits (640, 480, 2400, 1800);
+        setSize (1120, 780);
+        startTimerHz (20);
     }
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (background);
-        g.setColour (text);
-        g.setFont (juce::FontOptions (18.0f, juce::Font::bold));
-        g.drawText (JucePlugin_Name, 0, 14, getWidth(), 24, juce::Justification::centred);
+        g.fillAll (juce::Colour (0xff17181c));
+        if (browser == nullptr)
+        {
+            g.setColour (juce::Colours::white);
+            g.setFont (juce::FontOptions (17.0f));
+            g.drawFittedText ("This window needs Microsoft Edge WebView2. Install the WebView2 Runtime from Microsoft, then reopen it.",
+                              getLocalBounds().reduced (40), juce::Justification::centred, 4);
+        }
     }
 
     void resized() override
     {
-        const int cell = (getWidth() - 40) / columns;
-        for (int i = 0; i < knobs.size(); ++i)
-        {
-            const int x = 20 + (i % columns) * cell, y = 48 + (i / columns) * 170;
-            labels[i]->setBounds (x, y, cell, 22);
-            knobs[i]->setBounds (x + (cell - 120) / 2, y + 22, 120, 140);
-        }
-        for (int i = 0; i < buttons.size(); ++i)
-            buttons[i]->setBounds (20 + (i % columns) * cell + (cell - 110) / 2, 52 + rows * 170 + (i / columns) * 34, 110, 28);
+        if (browser != nullptr)
+            browser->setBounds (getLocalBounds());
     }
 
 private:
-    int columns = 1, rows = 0;
-    juce::OwnedArray<juce::Slider> knobs;
-    juce::OwnedArray<juce::Label> labels;
-    juce::OwnedArray<juce::ToggleButton> buttons;
-    juce::OwnedArray<juce::AudioProcessorValueTreeState::SliderAttachment> knobLinks;
-    juce::OwnedArray<juce::AudioProcessorValueTreeState::ButtonAttachment> buttonLinks;
+    static juce::File folder()
+    {
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                   .getChildFile ("shmeeehan").getChildFile ("Song Structure");
+    }
+
+    static juce::var message (const juce::String& text)
+    {
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("text", text);
+        return object;
+    }
+
+    juce::WebBrowserComponent::Options makeOptions()
+    {
+        using Options = juce::WebBrowserComponent::Options;
+        return Options{}
+            .withBackend (Options::Backend::webview2)
+            .withWinWebView2Options (Options::WinWebView2{}
+                .withUserDataFolder (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("shmeeehan Song Structure"))
+                .withStatusBarDisabled()
+                .withBackgroundColour (juce::Colour (0xff17181c)))
+            .withKeepPageLoadedWhenBrowserIsHidden()
+            .withNativeIntegrationEnabled()
+            .withResourceProvider ([] (const juce::String& path) { return page (path); })
+            .withEventListener ("ready",   [this] (juce::var)   { open = true; sendSong(); })
+            .withEventListener ("save",    [this] (juce::var m) { plugin.setSong (m["text"].toString()); })
+            .withEventListener ("request", [this] (juce::var m) { request (m["text"].toString()); })
+            .withEventListener ("cancel",  [] (juce::var)       { folder().getChildFile ("request.json").deleteFile(); });
+    }
+
+    static std::optional<juce::WebBrowserComponent::Resource> page (const juce::String& path)
+    {
+        const auto give = [] (const char* data, int size, const char* type)
+        {
+            const auto* bytes = reinterpret_cast<const std::byte*> (data);
+            return juce::WebBrowserComponent::Resource { std::vector<std::byte> (bytes, bytes + size), type };
+        };
+        if (path == "/" || path == "/index.html")
+            return give (BinaryData::index_html, BinaryData::index_htmlSize, "text/html");
+        if (path == "/structure.js")
+            return give (BinaryData::structure_js, BinaryData::structure_jsSize, "text/javascript");
+        return std::nullopt;
+    }
+
+    void request (const juce::String& text)
+    {
+        folder().createDirectory();
+        folder().getChildFile ("request.json").replaceWithText (text, false, false, "\n"); // written whole, then moved into place
+    }
+
+    void sendSong()
+    {
+        seenLoads = plugin.loads;
+        browser->emitEventIfBrowserIsVisible ("load", message (plugin.getSong()));
+    }
+
+    void timerCallback() override
+    {
+        if (browser == nullptr || ! open)
+            return;
+        if (seenLoads != plugin.loads)
+            sendSong();
+
+        const double beat = plugin.beat;
+        const bool playing = plugin.playing;
+        if (! juce::approximatelyEqual (beat, lastBeat) || playing != lastPlaying)
+        {
+            lastBeat = beat;
+            lastPlaying = playing;
+            auto* object = new juce::DynamicObject();
+            object->setProperty ("beat", beat);
+            object->setProperty ("playing", playing);
+            browser->emitEventIfBrowserIsVisible ("host", object);
+        }
+
+        const auto status = folder().getChildFile ("status.json").loadFileAsString();
+        if (status.isNotEmpty() && status != lastStatus)
+        {
+            lastStatus = status;
+            browser->emitEventIfBrowserIsVisible ("status", message (status));
+        }
+    }
+
+    PluginProcessor& plugin;
+    std::unique_ptr<juce::WebBrowserComponent> browser;
+    bool open = false, lastPlaying = false;
+    int seenLoads = 0;
+    double lastBeat = 0.0;
+    juce::String lastStatus;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

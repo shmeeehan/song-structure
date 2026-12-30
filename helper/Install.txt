@@ -1,0 +1,14 @@
+Song Structure 0.3 for Ableton Live 12 on Windows
+
+1. Close Ableton.
+2. Move the "Song Structure.vst3" folder into
+   C:\Program Files\Common Files\VST3
+3. Move the "SongStructure" folder into
+   Documents\Ableton\User Library\Remote Scripts
+   Make the "Remote Scripts" folder if it is not there.
+4. Open Ableton. In Settings > Link, Tempo & MIDI, set an empty Control Surface row to SongStructure.
+   Leave its Input and Output on None.
+5. In Settings > Plug-Ins, rescan. Add Song Structure to any track.
+
+Try it in a new project first. It adds tracks, clips and locators, and sets the tempo.
+It never deletes anything. Audio clips are silent placeholders to replace with your samples.
