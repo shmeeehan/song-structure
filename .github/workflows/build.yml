@@ -1,0 +1,46 @@
+name: Build plugin
+
+# Runs when an approved draft reaches main. Work in progress stays on the "drafts" branch.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["web/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compile
+        run: |
+          cmake -S . -B build
+          cmake --build build --config Release --target Plugin_VST3 --parallel 3
+
+      - name: Check it behaves in a plugin host
+        run: |
+          curl -fsSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip
+          7z x -y pluginval.zip > /dev/null
+          for p in build/Plugin_artefacts/Release/VST3/*.vst3; do
+            ./pluginval.exe --strictness-level 5 --validate-in-process --validate "$(cygpath -w "$PWD/$p")"
+          done
+
+      - name: Package
+        run: |
+          mkdir out
+          cp -r build/Plugin_artefacts/Release/VST3/*.vst3 out/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Windows plugin
+          path: out
+          if-no-files-found: error

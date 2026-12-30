@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Starter Filter drafts</title>
+<meta name="claude:search" content="Playable test page for drafts of Starter Filter, an audio effect plugin. Load a track or use the built-in house loop, turn the knobs, compare with the effect off, and run timed sweeps. Dark plugin window on a flat bright ground, with a live spectrum. Also known as a VST web demo or audio plugin playground.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap">
+<style>
+/* The plugin's own dark window sits on a flat field of its accent colour. One palette in every theme. */
+:root{--accent:#5ad1b8;--bg:var(--accent);--ink:#17181c;--panel:#17181c;--track:#34363e;--text:#f2f0ec;--hot:var(--accent)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:var(--bg);color:var(--ink);font:500 17px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 48px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0}h2{font-size:21px;line-height:1.2;margin:0 0 10px}p{margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,.file{min-height:46px;padding:8px 18px;border:2px solid var(--ink);border-radius:8px;background:none;font-weight:600;cursor:pointer}
+button.main,button[aria-pressed=true]{background:var(--ink);color:var(--text)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:20px}
+header label{display:flex;gap:10px;align-items:center;font-weight:600}
+</style>
+<header><h1>Starter Filter</h1><label for="draft">Draft <select id="draft"></select></label></header>
+
+<style>
+.rig{background:var(--panel);color:var(--text);border-radius:14px;overflow:hidden}
+#plug{display:flex;flex-wrap:wrap;gap:14px 20px;justify-content:center;padding:22px 16px 14px;min-height:220px}
+.knob{width:148px;text-align:center}.knob b{display:block;font-size:18px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.knob svg{display:block;overflow:visible;width:140px;margin:6px auto 0;touch-action:none;cursor:ns-resize;border-radius:50%;user-select:none;-webkit-user-select:none}
+.knob span{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+#tog{display:flex;flex-wrap:wrap;gap:4px 26px;justify-content:center;padding:0 16px 16px}#tog:empty{display:none}
+.sw{display:inline-flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
+.sw input{appearance:none;width:24px;height:24px;margin:0;border:2px solid #8b8d94;border-radius:6px;cursor:pointer}
+.sw input:checked{background:var(--hot) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10l4 4 8-8' fill='none' stroke='%2317181c' stroke-width='3'/%3E%3C/svg%3E");border-color:var(--hot)}
+.scope{position:relative;height:clamp(150px,24vw,220px);border-top:2px solid var(--track)}.scope canvas{position:absolute;inset:0;width:100%;height:100%}
+.scope p{position:absolute;top:12px;left:18px;right:18px;font-size:15px;color:#c9c8c6}.scope b{color:var(--hot)}
+</style>
+<section class="rig" aria-label="Plugin">
+  <div id="plug"></div><div id="tog"></div>
+  <div class="scope"><canvas id="spec" aria-hidden="true"></canvas><p>Sound going in, and <b>coming out</b>, from bass to treble</p></div>
+</section>
+
+<style>
+.deck{margin-top:16px;display:grid;gap:12px}
+#wave{display:block;width:100%;height:76px;cursor:pointer;touch-action:manipulation}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#play{min-width:104px}#time{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+#name{overflow-wrap:anywhere}.file{display:inline-flex;align-items:center}.file:focus-within{outline:3px solid #fff}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+#msg{min-height:1.5em;font-weight:600}
+body.drop{box-shadow:inset 0 0 0 8px #fff}
+</style>
+<section class="deck" aria-label="Player">
+  <canvas id="wave" role="slider" tabindex="0" aria-label="Position in track" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+  <div class="row">
+    <button id="play" class="main" disabled>Play</button>
+    <button id="byp" aria-pressed="false">Effect off</button>
+    <label class="file">Load a track<input type="file" id="file" accept="audio/*,.wav,.mp3,.aif,.aiff,.flac"></label>
+    <button id="house" hidden>Back to house loop</button>
+    <span id="time">0:00 / 0:00</span>
+  </div>
+  <p><span id="name">House loop, 124 BPM</span></p>
+  <p id="msg" role="status">Loading the draft…</p>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,5vw,64px);margin-top:18px;padding-top:24px;border-top:2px solid var(--ink)}
+.two p{margin-bottom:12px}.two .row label{display:flex;gap:8px;align-items:center;font-weight:600}
+.two input,.two textarea{border:2px solid var(--ink);border-radius:8px;background:#fff;padding:8px 10px}
+#bpm{width:84px;min-height:46px}#note{width:100%;min-height:104px;display:block;margin-bottom:10px}
+@media(max-width:680px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="two">
+  <section><h2>Run a sweep</h2>
+    <p>Moves one knob for you at a steady speed. Set the BPM to match your track.</p>
+    <div class="row" style="margin-bottom:12px"><label for="which">Knob <select id="which"></select></label>
+    <label for="dir">To <select id="dir"><option value="1">highest</option><option value="0">lowest</option></select></label>
+    <label for="bars">Bars <select id="bars"><option>1</option><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label>
+    <label for="bpm">BPM <input id="bpm" type="number" inputmode="decimal" min="60" max="200" step="0.1" value="124"></label></div>
+    <div class="row"><button id="snap" disabled>Sweep, then snap back</button><button id="hold" disabled>Sweep and hold</button></div>
+  </section>
+  <section><h2>Notes for the next draft</h2>
+    <label for="note" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden">Notes</label>
+    <textarea id="note" placeholder="What should change?"></textarea>
+    <div class="row"><button id="stamp">Add current settings</button><button id="copy">Copy notes</button></div>
+  </section>
+</div>
+</main>
+
+<!-- Runs the plugin's compiled engine. Shared by the audio thread and the fallback below. -->
+<script type="text/plain" id="core">
+const maths=new Proxy({fmod:(a,b)=>a%b,rint:x=>{const r=Math.round(x);return r-x===.5&&r%2?r-1:r},lround:x=>Math.sign(x)*Math.round(Math.abs(x)),round:x=>Math.sign(x)*Math.round(Math.abs(x)),fabs:Math.abs,fmin:Math.min,fmax:Math.max},{get:(o,k)=>{const f=o[k]||Math[k]||o[k.replace(/f$/,'')]||Math[k.replace(/f$/,'')];if(!f)throw Error('the page has no function '+k);return f}});
+// Knob positions run from 0 to 1. s = {n:{id:position}, byp, ramp:{id,from,to,t0,t1,after}, tr:{bpm,playing,at,pos,len}}
+function posAt(s,id,t){const r=s.ramp;if(!r||r.id!==id)return s.n[id];if(t<r.t0)return r.from;if(t>=r.t1)return r.after;return r.from+(r.to-r.from)*(t-r.t0)/(r.t1-r.t0)}
+class Core{
+  constructor(sr){this.sr=sr;this.s={n:{},byp:false,ramp:null,tr:null};this.wet=1;this.e=null;this.old=null}
+  static read(e){const str=p=>{const u=new Uint8Array(e.memory.buffer);let o='';while(u[p])o+=String.fromCharCode(u[p++]);return o};
+    return Array.from({length:e.paramCount()},(_,i)=>{const[min,max,initial,log,toggle]=[0,1,2,3,4].map(w=>e.paramNumber(i,w));
+      return{id:str(e.paramText(i,0)),name:str(e.paramText(i,1)),unit:str(e.paramText(i,2)),min,max,initial,toggle:!!toggle,
+        value:n=>toggle?(n>=.5?1:0):log?min*(max/min)**n:min+n*(max-min),pos:v=>log?Math.log(v/min)/Math.log(max/min):(v-min)/(max-min)}})}
+  load(bytes){const e=new WebAssembly.Instance(new WebAssembly.Module(bytes),{env:maths}).exports;
+    e.prepare(this.sr);this.old=this.e;this.oldParams=this.params;this.e=e;this.params=Core.read(e)}
+  pass(e,P,iL,iR,n,t){const m=e.memory.buffer,L=new Float32Array(m,e.leftPtr(),n),R=new Float32Array(m,e.rightPtr(),n),s=this.s;
+    if(iL){L.set(iL);R.set(iR||iL)}else{L.fill(0);R.fill(0)}
+    P.forEach((p,i)=>{const x=posAt(s,p.id,t);e.set(i,x===undefined?p.initial:p.value(x))});
+    const r=s.tr;if(r)e.setTransport(r.bpm,((r.pos+(r.playing?Math.max(0,t-r.at):0))%r.len)*r.bpm/60,r.playing?1:0);
+    e.process(n);return[new Float32Array(e.memory.buffer,e.leftPtr(),n),new Float32Array(e.memory.buffer,e.rightPtr(),n)]}
+  run(iL,iR,oL,oR,t){const n=oL.length;iR=iR||iL;
+    if(!this.e){for(let i=0;i<n;i++){oL[i]=iL?iL[i]:0;oR[i]=iR?iR[i]:0}return}
+    const[L,R]=this.pass(this.e,this.params,iL,iR,n,t),O=this.old&&this.pass(this.old,this.oldParams,iL,iR,n,t),goal=this.s.byp?0:1,k=1/(0.01*this.sr);
+    for(let i=0;i<n;i++){let l=L[i],r=R[i];if(O){const f=(i+1)/n;l=O[0][i]+f*(l-O[0][i]);r=O[1][i]+f*(r-O[1][i])}
+      this.wet+=Math.max(-k,Math.min(k,goal-this.wet));const w=this.wet,a=iL?iL[i]:0,b=iR?iR[i]:0;oL[i]=a+w*(l-a);oR[i]=b+w*(r-b)}
+    this.old=null}
+}
+</script>
+<script type="text/plain" id="proc">
+registerProcessor('fx',class extends AudioWorkletProcessor{
+  constructor(){super();this.c=new Core(sampleRate);this.port.onmessage=({data:d})=>{try{if(d.bytes){this.c.load(d.bytes);this.port.postMessage('ok')}if(d.s)this.c.s=d.s}catch(e){this.port.postMessage(String(e))}}}
+  process(I,O){const i=I[0],o=O[0];this.c.run(i[0],i[1],o[0],o[1]||o[0],currentTime);return true}
+});
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),coreSrc=$('core').textContent,{Core,posAt}=new Function(coreSrc+';return{Core,posAt}')();
+const say=t=>$('msg').textContent=t,fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+let ctx,node,send,dryA,wetA,gate,src=null,buf=null,loopBuf=null,peaks=[],pos=0,started=0,playing=false,drafts=[],cur=null,loadedDraft=null,params=[],knobs=[];
+const S={n:{},byp:false,ramp:null,tr:null};
+
+// ---- audio ----
+const bytesOf=d=>Uint8Array.from(atob(d.wasm),c=>c.charCodeAt(0));
+async function boot(){
+  if(ctx)return;ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  dryA=ctx.createAnalyser();wetA=ctx.createAnalyser();for(const a of[dryA,wetA]){a.fftSize=4096;a.smoothingTimeConstant=.75}
+  gate=ctx.createGain();
+  try{const url=URL.createObjectURL(new Blob([coreSrc+$('proc').textContent],{type:'text/javascript'}));await ctx.audioWorklet.addModule(url);
+    node=new AudioWorkletNode(ctx,'fx',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});
+    node.port.onmessage=({data})=>{if(data!=='ok')say('This draft could not start: '+data)};send=m=>node.port.postMessage(m)}
+  catch(err){ // older browsers, or a page that may not start an audio thread
+    const c=new Core(ctx.sampleRate);node=ctx.createScriptProcessor(1024,2,2);
+    node.onaudioprocess=e=>{const i=e.inputBuffer,o=e.outputBuffer;c.run(i.getChannelData(0),i.getChannelData(1),o.getChannelData(0),o.getChannelData(1),e.playbackTime||ctx.currentTime)};
+    send=m=>{if(m.bytes)c.load(m.bytes);if(m.s)c.s=m.s}}
+  document.documentElement.dataset.engine=node instanceof (window.AudioWorkletNode||class{})?'worklet':'fallback';
+  gate.connect(dryA);gate.connect(node);node.connect(wetA);node.connect(ctx.destination);
+  push();loadDraft();
+}
+function push(){if(!send)return;S.tr=buf&&{bpm:tempo(),playing,at:started,pos,len:buf.duration};send({s:{...S,n:{...S.n}}})}
+const tempo=()=>Math.max(60,Math.min(200,+$('bpm').value||124));
+function loadDraft(){if(send&&cur&&loadedDraft!==cur.id){send({bytes:bytesOf(cur)});loadedDraft=cur.id}}
+const where=()=>!buf?0:playing?(pos+Math.max(0,ctx.currentTime-started))%buf.duration:pos;
+function start(){
+  stopSrc();src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.connect(gate);gate.gain.cancelScheduledValues(0);gate.gain.value=1;
+  src.start(0,pos);started=ctx.currentTime;playing=true;$('play').textContent='Pause';push()}
+function stopSrc(){if(src){try{src.stop()}catch{}src.disconnect();src=null}}
+function pause(){if(playing)pos=where();stopSrc();playing=false;$('play').textContent='Play';push()}
+async function play(){await boot();if(ctx.state!=='running')await ctx.resume();start()}
+function seek(p){pos=p*buf.duration;cancelRamp();if(playing)start()}
+function setBuffer(b,name,bpm){pause();cancelRamp();buf=b;pos=0;$('name').textContent=name;if(bpm)$('bpm').value=bpm;
+  const l=b.getChannelData(0),N=900,st=Math.max(1,Math.floor(l.length/N));peaks=[];let top=.01;
+  for(let i=0;i<N;i++){let m=0;for(let j=i*st;j<Math.min(l.length,(i+1)*st);j+=4)m=Math.max(m,Math.abs(l[j]));peaks.push(m);top=Math.max(top,m)}
+  peaks=peaks.map(x=>x/top);$('house').hidden=b===loopBuf;for(const i of['play','snap','hold'])$(i).disabled=false}
+async function decode(ab){const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;return new Promise((y,n)=>{const p=new C(2,1,44100).decodeAudioData(ab,y,n);p&&p.catch&&p.catch(()=>{})})}
+async function take(f){if(!f)return;say('Opening '+f.name+'…');try{const b=await decode(await f.arrayBuffer());setBuffer(b,f.name);say('Loaded. The track stays on this device.')}catch{say('That file could not be opened. Try a WAV or MP3.')}$('file').value=''}
+
+// ---- controls ----
+const now=()=>ctx?ctx.currentTime:0,at=id=>posAt(S,id,now()),show=(p,x)=>{const v=p.value(x),w=p.max-p.min;return v.toFixed(w>500&&v>=100?0:w>10?1:2)+(p.unit?' '+p.unit:'')};
+function cancelRamp(){const r=S.ramp;if(r){S.n[r.id]=at(r.id);S.ramp=null}push()}
+function turn(id,x){if(S.ramp&&S.ramp.id===id)S.ramp=null;S.n[id]=Math.max(0,Math.min(1,x));push()}
+const NS='http://www.w3.org/2000/svg',el=(t,a={},k=[])=>{const e=t==='svg'||t==='path'||t==='circle'?document.createElementNS(NS,t):document.createElement(t);for(const i in a)i==='text'?e.textContent=a[i]:e.setAttribute(i,a[i]);e.append(...k);return e};
+function controls(){ // one knob or switch per control of the chosen draft; shared controls keep their positions
+  params=Core.read(new WebAssembly.Instance(new WebAssembly.Module(bytesOf(cur)),{env:maths()}).exports);S.ramp=null;
+  const keep=$('which').value;$('plug').replaceChildren();$('tog').replaceChildren();$('which').replaceChildren();knobs=[];
+  for(const p of params){if(S.n[p.id]===undefined)S.n[p.id]=p.pos(p.initial);
+    if(p.toggle){const i=el('input',{type:'checkbox',id:'c-'+p.id});i.checked=S.n[p.id]>=.5;i.onchange=()=>turn(p.id,+i.checked);$('tog').append(el('label',{class:'sw'},[i,p.name]));continue}
+    const a1=el('path',{fill:'none',stroke:'var(--accent)','stroke-width':12,'stroke-linecap':'round'}),dot=el('circle',{r:13,fill:'#f2f0ec'}),out=el('span'),
+      k=el('svg',{viewBox:'0 0 200 180',role:'slider',tabindex:0,'aria-label':p.name,'aria-valuemin':0,'aria-valuemax':100},[el('path',{d:arc(A0,A1),fill:'none',stroke:'#34363e','stroke-width':12,'stroke-linecap':'round'}),a1,dot]);
+    let drag=null,tap=0;
+    k.onpointerdown=e=>{k.setPointerCapture(e.pointerId);k.focus({preventScroll:true});if(e.timeStamp-tap<320){turn(p.id,p.pos(p.initial));tap=0;return}tap=e.timeStamp;drag={x:e.clientX,y:e.clientY,v:at(p.id)}};
+    k.onpointermove=e=>{if(!drag)return;const d=(drag.y-e.clientY+e.clientX-drag.x)/(e.shiftKey?1000:250);if(Math.abs(d)>.004)turn(p.id,drag.v+d)};
+    k.onpointerup=k.onpointercancel=()=>drag=null;
+    k.addEventListener('wheel',e=>{e.preventDefault();turn(p.id,at(p.id)-Math.sign(e.deltaY)*.02)},{passive:false});
+    k.onkeydown=e=>{const d={ArrowUp:.01,ArrowRight:.01,ArrowDown:-.01,ArrowLeft:-.01,PageUp:.1,PageDown:-.1}[e.key];if(d)turn(p.id,at(p.id)+d);else if(e.key==='Home')turn(p.id,0);else if(e.key==='End')turn(p.id,1);else return;e.preventDefault()};
+    $('plug').append(el('div',{class:'knob'},[el('b',{text:p.name}),k,out]));$('which').add(new Option(p.name,p.id));knobs.push({p,k,a1,dot,out,last:-1})}
+  if(knobs.some(q=>q.p.id===keep))$('which').value=keep;push()}
+const maths=()=>new Function(coreSrc+';return maths')();
+$('byp').onclick=()=>{S.byp=!S.byp;$('byp').setAttribute('aria-pressed',S.byp);push()};
+$('play').onclick=()=>playing?(pause(),cancelRamp()):play().catch(e=>say('Audio could not start: '+e.message));
+$('file').onchange=e=>take(e.target.files[0]);$('house').onclick=()=>{setBuffer(loopBuf,'House loop, 124 BPM',124);say('')};
+for(const t of['dragover','dragleave','drop'])addEventListener(t,e=>{e.preventDefault();document.body.classList.toggle('drop',t==='dragover');if(t==='drop')take(e.dataTransfer.files[0])});
+$('draft').onchange=e=>{cur=drafts.find(d=>d.id===e.target.value);controls();loadDraft();say(cur.notes)};
+const W=$('wave');W.onclick=e=>{const r=W.getBoundingClientRect();if(buf)seek(Math.max(0,Math.min(.999,(e.clientX-r.left)/r.width)))};
+W.onkeydown=e=>{const d={ArrowRight:.02,ArrowLeft:-.02}[e.key];if(d&&buf){e.preventDefault();seek((where()/buf.duration+d+1)%1)}};
+async function sweep(back){
+  if(!playing)await play();const bar=240/tempo(),id=$('which').value;cancelRamp();let t0=ctx.currentTime+.05;
+  if(buf===loopBuf)t0=ctx.currentTime+(bar-where()%bar); // start on the next bar of the built-in loop
+  const from=S.n[id],to=+$('dir').value;S.ramp={id,from,to,t0,t1:t0+bar*$('bars').value,after:back?from:to};if(S.byp)$('byp').click();
+  say('Sweeping '+$('which').selectedOptions[0].text+' over '+$('bars').value+' bars.');push()}
+const go=x=>sweep(x).catch(e=>say('Audio could not start: '+e.message));
+$('snap').onclick=()=>go(true);$('hold').onclick=()=>go(false);$('bpm').onchange=push;
+$('note').value=store.get('fx-note')||'';$('note').oninput=()=>store.set('fx-note',$('note').value);
+$('stamp').onclick=()=>{const n=$('note');n.value+=(n.value&&!n.value.endsWith('\n')?'\n':'')+`[Draft ${cur?cur.id:'?'}, ${$('name').textContent}, ${fmt(where())}, ${params.map(p=>p.name+' '+(p.toggle?(at(p.id)>=.5?'on':'off'):show(p,at(p.id)))).join(', ')}] `;n.oninput();n.focus()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('note').value);say('Notes copied. Paste them into the chat.')}catch{$('note').select();say('Press copy on your keyboard: the notes are selected.')}};
+
+// ---- drawing ----
+const arc=(a,b)=>{const p=t=>[100+78*Math.sin(t),100-78*Math.cos(t)],[x,y]=p(a),[u,v]=p(b);return`M${x} ${y}A78 78 0 ${b-a>Math.PI?1:0} 1 ${u} ${v}`},A0=-.8*Math.PI,A1=.8*Math.PI;
+const fit=c=>{const d=Math.min(2,devicePixelRatio||1),w=Math.round(c.clientWidth*d),h=Math.round(c.clientHeight*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return[g,c.clientWidth,c.clientHeight]};
+let data;const HOT=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+function spectrum(g,w,h,a,fill,line){a.getFloatFrequencyData(data);const hz=ctx.sampleRate/a.fftSize;g.beginPath();g.moveTo(0,h);
+  for(let x=0;x<=w;x+=3){const f0=30*600**(x/w),f1=30*600**((x+3)/w),i0=Math.max(1,Math.round(f0/hz)),i1=Math.max(i0+1,Math.round(f1/hz));let m=-140;for(let i=i0;i<i1&&i<data.length;i++)m=Math.max(m,data[i]);
+    const tilt=4*Math.log2(f0/200),y=h-Math.max(0,Math.min(1,(m+tilt+92)/82))*(h-52);g.lineTo(x,y)}
+  g.lineTo(w,h);g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(line){g.strokeStyle=line;g.lineWidth=2;g.stroke()}}
+function draw(){
+  requestAnimationFrame(draw);const r=S.ramp;
+  if(r&&now()>r.t1){S.n[r.id]=r.after;S.ramp=null;push();say('Sweep finished.')}
+  for(const q of knobs){const v=at(q.p.id);if(v===q.last)continue;q.last=v;const a=A0+(A1-A0)*v;q.a1.setAttribute('d',v>.002?arc(A0,a):'');q.dot.setAttribute('cx',100+78*Math.sin(a));q.dot.setAttribute('cy',100-78*Math.cos(a));
+    q.out.textContent=show(q.p,v);q.k.setAttribute('aria-valuenow',Math.round(v*100));q.k.setAttribute('aria-valuetext',show(q.p,v))}
+  const[g,w,h]=fit($('spec'));if(ctx){data=data||new Float32Array(dryA.frequencyBinCount);spectrum(g,w,h,dryA,'#4b4e58');spectrum(g,w,h,wetA,HOT+'99',HOT)}
+  else{g.strokeStyle='#4b4e58';g.lineWidth=2;g.beginPath();for(let x=0;x<=w;x+=4){const q=x/w,y=h-(h-52)*(.62*Math.exp(-(((q-.12)/.16)**2))+.42*Math.exp(-(((q-.55)/.33)**2)));x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+  const[k,ww,hh]=fit(W);if(buf){const p=where()/buf.duration,n=Math.floor(ww/4);for(let i=0;i<n;i++){const q=peaks[Math.floor(i/n*peaks.length)]*(hh-6);k.fillStyle=i/n<p?'#17181c':'#17181c66';k.fillRect(i*4,(hh-q)/2,2.5,Math.max(2,q))}
+    k.fillStyle='#fff';k.fillRect(Math.min(ww-3,p*ww),0,3,hh);W.setAttribute('aria-valuenow',Math.round(p*100));$('time').textContent=fmt(where())+' / '+fmt(buf.duration)}}
+
+// ---- start, keeping settings through a page update ----
+async function init(d){
+  if(d&&d.n){Object.assign(S.n,d.n);if(d.bpm)$('bpm').value=d.bpm;if(d.bars)$('bars').value=d.bars}
+  requestAnimationFrame(draw);
+  try{const[a,b]=await Promise.all([fetch('drafts.json').then(r=>r.json()),fetch('loop.wav').then(r=>r.arrayBuffer()).then(decode)]);
+    drafts=a;cur=drafts.find(x=>d&&x.id===d.draft)||drafts[0];for(const x of drafts)$('draft').add(new Option(x.id,x.id));$('draft').value=cur.id;controls();loopBuf=b;if(!buf)setBuffer(b,'House loop, 124 BPM',$('bpm').value);say('Press Play, then turn a knob.')}
+  catch(e){say('The draft did not load. Reload the page to try again.')}}
+const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>({n:Object.fromEntries(params.map(p=>[p.id,at(p.id)])),draft:cur&&cur.id,bpm:$('bpm').value,bars:$('bars').value}));
+if(hot&&hot.ready)hot.ready(init);else init(hot&&hot.data);
+}
+</script></body></html>
