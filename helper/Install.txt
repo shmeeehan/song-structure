@@ -1,4 +1,6 @@
-Song Structure 0.3 for Ableton Live 12 on Windows
+Song Structure 0.4 for Ableton Live 12 on Windows
+
+Updating from an older version? Replace both folders below, then open Ableton. Steps 4 and 5 are already done.
 
 1. Close Ableton.
 2. Move the "Song Structure.vst3" folder into

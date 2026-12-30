@@ -47,6 +47,10 @@ const CUES = {
   outro: ['Crash, then drop the melody', 'Take the bass out over 8 bars', 'Strip one layer every 8 bars'] };
 const DROP_B = ['New bass pattern, same drums', 'Swap in the second bass sound', 'Add a counter melody', 'Drum pattern switches up'];
 
+// One color per track, by kind of part.
+const COLORS = { kick: '#ff6b5e', drums: '#ff6b5e', clap: '#ffa14a', hats: '#f7d154', perc: '#c3d957', sub: '#5b86ff', bass: '#5ab4ff', growl: '#4fd6e0',
+  chord: '#c77dff', pad: '#8f96ff', arp: '#3fd0b0', lead: '#ff7ec3', vox: '#58cc72', riser: '#b9bec9' };
+const color = (song, i) => COLORS[GENRES[song.genre].parts[i][1]];
 // Parts that start as audio tracks, ready for samples: drums and FX. Kept by kind, so the choice carries across genres.
 const AUDIO = { kick: true, clap: true, hats: true, perc: true, drums: true, riser: true };
 const isAudio = (song, i) => !!(song.audio || AUDIO)[GENRES[song.genre].parts[i][1]];
@@ -123,12 +127,12 @@ function blocks(s, i) {
 }
 // What the helper script gets: everything in beats, neighbouring clips kept apart so each section can be edited alone.
 function plan(song, bpm) {
-  let at = 0; const g = GENRES[song.genre], locators = [], tracks = g.parts.map((p, i) => ({ name: p[0], type: isAudio(song, i) ? 'audio' : 'midi', clips: [] }));
+  let at = 0; const g = GENRES[song.genre], locators = [], tracks = g.parts.map((p, i) => ({ name: p[0], type: isAudio(song, i) ? 'audio' : 'midi', color: parseInt(color(song, i).slice(1), 16), clips: [] }));
   for (const s of song.sections) { locators.push({ beat: at * 4, name: s.name });
     tracks.forEach((t, i) => { for (const r of blocks(s, i)) t.clips.push({ beat: (at + r[0]) * 4, beats: (r[1] - r[0]) * 4, name: s.name + (r[2] ? ' ' + r[2] : ''), kind: s.kind }) }); at += s.bars }
   locators.push({ beat: at * 4, name: 'End' });
   return { version: 1, bpm, tracks, locators };
 }
-const api = { GENRES, generate, label, totalBars, span, blocks, plan, isAudio, JOB };
+const api = { GENRES, generate, label, totalBars, span, blocks, plan, isAudio, color, JOB };
 if (typeof module !== 'undefined') module.exports = api; else root.Structure = api;
 })(this);

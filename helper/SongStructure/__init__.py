@@ -8,8 +8,7 @@ import os
 import time
 import traceback
 
-VERSION = "0.3.0"
-COLORS = {"intro": 0xA9B4C6, "groove": 0x6FD0C0, "break": 0xB9A5F5, "build": 0xF6CF5C, "drop": 0xFF7D66, "outro": 0xA9B4C6}
+VERSION = "0.4.0"
 RATE = 44100
 
 
@@ -133,12 +132,13 @@ class SongStructure(object):
                 problems.append("Ableton would not add more than %d tracks" % index)
                 break
             track.name = wanted["name"]
+            track.color = wanted["color"]
             failed = 0
             for item in wanted["clips"]:
                 try:
                     clip = self._clip(song, track, audio, float(item["beat"]), float(item["beats"]), plan["bpm"])
                     clip.name = item["name"]
-                    clip.color = COLORS.get(item["kind"], 0xFFFFFF)
+                    clip.color = wanted["color"]
                     clips += 1
                 except Exception:
                     failed += 1

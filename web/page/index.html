@@ -70,7 +70,7 @@ select option{background:#17181c;color:#f2f0ec}
 #types label{display:inline-flex;gap:9px;align-items:center;min-height:44px;cursor:pointer}
 #types input{appearance:none;width:24px;height:24px;min-height:0;margin:0;padding:0;border:2px solid #8b8d94;border-radius:6px;cursor:pointer;flex:none}
 #types input:checked{background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10l4 4 8-8' fill='none' stroke='%2317181c' stroke-width='3'/%3E%3C/svg%3E");border-color:var(--accent)}
-.lane i.answer{--c:#fff}
+.lane i.answer{box-shadow:inset 0 -5px #fff}
 .lane i.au{background:repeating-linear-gradient(90deg,#17181c59 0 2px,transparent 2px 5px) 0 50%/100% 45% no-repeat,var(--c)}
 </style>
 
@@ -81,7 +81,7 @@ select option{background:#17181c;color:#f2f0ec}
 .turn{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 10px;align-items:center;margin-top:6px;font-weight:600}
 .turn div{position:relative;height:40px;background:repeating-linear-gradient(90deg,#4b4e58 0 1px,transparent 1px 12.5%) #22242a;border-radius:4px}
 .turn i{position:absolute;top:0;bottom:0;background:var(--c);color:var(--ink);border-radius:4px;border-right:2px solid var(--panel);font-style:normal;font-size:14px;line-height:40px;padding-left:7px;white-space:nowrap;overflow:hidden}
-.turn i.answer{--c:#fff}#tip{color:var(--dim);margin-top:12px;max-width:70ch}
+.turn i.answer{box-shadow:inset 0 -5px #fff}#tip{color:var(--dim);margin-top:12px;max-width:70ch}
 </style>
   <section id="talk" aria-label="Call and response"><h2 id="tkh"></h2>
     <div class="pick"><label for="call">Call<select id="call"></select></label><label for="answer">Answer<select id="answer"></select></label>
@@ -119,7 +119,7 @@ textarea{width:100%;min-height:110px;border:2px solid var(--ink);border-radius:8
 <script src="structure.js"></script>
 <script>
 {
-const S=window.Structure,$=i=>document.getElementById(i),DRAFT='0.3';
+const S=window.Structure,$=i=>document.getElementById(i),DRAFT='0.4',HELPER='0.4.0';
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),say=t=>$('msg').textContent=t;
 const mk=(t,a={},text)=>{const e=document.createElement(t);for(const k in a)e.setAttribute(k,a[k]);if(text!==undefined)e.textContent=text;return e};
@@ -131,14 +131,15 @@ const G=()=>S.GENRES[song.genre],bpm=()=>Math.max(60,Math.min(200,+$('bpm').valu
 const indexAt=b=>{let a=0;for(let i=0;i<song.sections.length;i++){a+=song.sections[i].bars;if(b<a)return i}return song.sections.length-1};
 
 // Call and response panel for the chosen section.
+const low=n=>n.toLowerCase().replace(/ [ab]$/,x=>x.toUpperCase());
 function talk(s){const t=s.talk,P=G().parts,opt=(id,v)=>{$(id).replaceChildren(new Option('None',''),...P.map((p,i)=>new Option(p[0],i)).filter((o,i)=>P[i][1]!=='riser'));$(id).value=v===undefined?'':v};
   opt('call',t&&t.call);opt('answer',t&&t.answer);$('turns').disabled=$('swap').disabled=!t;if(t)$('turns').value=t.turns;
   $('tkh').textContent='Call and response: '+s.name;
   const c=t?S.blocks(s,t.call):[],a=t?S.blocks(s,t.answer):[],on=c.find(b=>b[2]);
   if(!on){$('strip').replaceChildren();$('tip').textContent=t?'These two parts never play at the same time here, so there is no conversation. Set both to play throughout.':'No conversation here, so one idea has the space to itself. Choose a call and an answer to add one.';return}
-  const from=on[0];$('strip').replaceChildren(...[['Call',t.call,c],['Answer',t.answer,a]].map(([w,n,bl])=>{const r=mk('div',{class:'turn','data-k':s.kind}),box=mk('div');r.append(mk('span',{},w));
+  const from=on[0];$('strip').replaceChildren(...[['Call',t.call,c],['Answer',t.answer,a]].map(([w,n,bl])=>{const r=mk('div',{class:'turn',style:'--c:'+S.color(song,n)}),box=mk('div');r.append(mk('span',{},w));
     for(const b of bl){const x=b[0]-from,z=Math.min(8,b[1]-from);if(!b[2]||x<0||x>=8)continue;box.append(mk('i',{class:b[2],style:`left:${x*12.5}%;width:${(z-x)*12.5}%`,title:P[n][0]+', bar '+(x+1)+(z-x>1?' to '+z:'')},z-x>1?P[n][0]:x+1))}r.append(box);return r}));
-  $('tip').textContent=`One 8-bar phrase, repeated through the section. End the ${P[t.call][0].toLowerCase()} on a note that feels unfinished, then let the ${P[t.answer][0].toLowerCase()} resolve it. In the last turn, change the answer so the phrase leads somewhere.`}
+  $('tip').textContent=`One 8-bar phrase, repeated through the section. End the ${low(P[t.call][0])} on a note that feels unfinished, then let the ${low(P[t.answer][0])} resolve it. In the last turn, change the answer so the phrase leads somewhere.`}
 function change(f){past.push(JSON.stringify({song,bpm:$('bpm').value,sel}));if(past.length>60)past.shift();f();S.label(song.sections);sel=Math.max(0,Math.min(sel,song.sections.length-1));render()}
 function roll(seed,resetBpm){stop();change(()=>{song=S.generate($('genre').value,$('length').value,seed,song.audio);sel=Math.max(0,song.sections.findIndex(s=>s.kind==='drop'));pos=0;if(resetBpm)$('bpm').value=G().bpm})}
 function render(){
@@ -147,7 +148,7 @@ function render(){
   $('sum').textContent=T+' bars, '+fmt(secs(T));if(pos>=T)pos=0;
   $('heads').replaceChildren(...song.sections.map((s,i)=>{const b=mk('button',{'data-k':s.kind,'aria-pressed':i===sel,'aria-label':s.name+', '+s.bars+' bars',style:`left:${pc(at)};width:${pc(s.bars)}`},s.name);b.append(mk('small',{},s.bars));
     const a=at;b.onclick=()=>{sel=i;seek(a);render()};at+=s.bars;return b}));
-  $('lanes').replaceChildren(...G().parts.map((p,i)=>{const l=mk('div',{class:'lane'});l.append(mk('b',{},p[0]));let a=0;for(const s of song.sections){for(const r of S.blocks(s,i))l.append(mk('i',{class:(S.isAudio(song,i)?'au ':'')+r[2],'data-k':s.kind,style:`left:${pc(a+r[0])};width:${pc(r[1]-r[0])}`}));a+=s.bars}return l}));
+  $('lanes').replaceChildren(...G().parts.map((p,i)=>{const l=mk('div',{class:'lane'});l.append(mk('b',{},p[0]));let a=0;for(const s of song.sections){for(const r of S.blocks(s,i))l.append(mk('i',{class:(S.isAudio(song,i)?'au ':'')+r[2],style:`--c:${S.color(song,i)};left:${pc(a+r[0])};width:${pc(r[1]-r[0])}`}));a+=s.bars}return l}));
   let d='M0 100',a=0;for(const s of song.sections){d+=`L${a/T*100} ${96-s.energy[0]*.86}L${(a+s.bars)/T*100} ${96-s.energy[1]*.86}`;a+=s.bars}
   $('nrg').innerHTML=`<path d="${d}L100 100Z" fill="#ff9d8a"/>`;
   const s=song.sections[sel];$('sel').textContent='Edit '+s.name;$('bars').textContent=s.bars+' bars';$('less').disabled=s.bars<=8;$('more').disabled=s.bars>=64;$('left').disabled=!sel;$('right').disabled=sel===song.sections.length-1;$('del').disabled=song.sections.length<2;
@@ -157,7 +158,7 @@ function render(){
   $('aud').replaceChildren(...G().parts.map((p,i)=>{const l=mk('label',{for:'au-'+p[1]}),c=mk('input',{type:'checkbox',id:'au-'+p[1]});c.checked=S.isAudio(song,i);
     c.onchange=()=>{change(()=>song.audio={...song.audio,[p[1]]:c.checked});$('au-'+p[1]).focus({preventScroll:true})};l.append(c,p[0]);return l}));
   const plan=S.plan(song,bpm()),n=plan.tracks.reduce((x,t)=>x+t.clips.length,0);
-  $('out').replaceChildren(...[...[['audio','Audio'],['midi','MIDI']].map(([k,w])=>{const t=plan.tracks.filter(t=>t.type===k);return t.length&&w+' tracks: '+t.map(t=>t.name).join(', ')}).filter(Boolean),n+' clips, named and colored by section. Call and response parts are cut into turns, so the gaps show who plays when. Audio clips are silent placeholders to replace with samples',plan.locators.length+' named locators, from Intro to End','Tempo set to '+bpm()+' BPM'].map(t=>mk('li',{},t)));
+  $('out').replaceChildren(...[...[['audio','Audio'],['midi','MIDI']].map(([k,w])=>{const t=plan.tracks.filter(t=>t.type===k);return t.length&&w+' tracks: '+t.map(t=>t.name).join(', ')}).filter(Boolean),n+' clips, named by section, with one color per track. Call and response parts are cut into turns, so the gaps show who plays when. Audio clips are silent placeholders to replace with samples',plan.locators.length+' named locators, from Intro to End','Tempo set to '+bpm()+' BPM'].map(t=>mk('li',{},t)));
   follow(true);if(HOST&&loaded)HOST.emitEvent('save',{text:JSON.stringify({song,bpm:$('bpm').value,sel})})}
 
 // ---- a rough band, so the structure can be heard ----
@@ -225,7 +226,7 @@ function connect(){
   const send=plan=>{id=Date.now()+'-'+Math.floor(Math.random()*1e6);busy='asked';$('make').disabled=true;HOST.emitEvent('request',{text:JSON.stringify({id,plan})});quiet(5000)};
   HOST.addEventListener('status',m=>{let s;try{s=JSON.parse(m.text)}catch{return}if(!s||s.id!==id)return;
     if(s.state==='working'){busy='working';show('',s.text+'…');quiet(20000)}
-    else{show(s.state,s.state==='ready'?'Connected to Ableton. Creating adds new tracks to this project and sets its tempo.':s.text+'.');free()}});
+    else{const old=s.version!==HELPER;show(old&&s.state==='ready'?'error':s.state,old&&s.state==='ready'?'The Ableton helper is version '+s.version+' and this plugin needs '+HELPER+'. Replace the SongStructure folder in User Library > Remote Scripts, then restart Ableton.':s.state==='ready'?'Connected to Ableton. Creating adds new tracks to this project and sets its tempo.':s.text+'.');free()}});
   $('make').onclick=()=>{stop();show('','Asking Ableton…');send(S.plan(song,bpm()))};
   HOST.addEventListener('host',m=>{if(m.playing&&playing)stop();if(playing)return;const b=Math.max(0,Math.min(S.totalBars(song)-.001,m.beat/4));if(Math.abs(b-pos)>.001){pos=b;follow()}});
   HOST.addEventListener('load',m=>{stop();let d;try{d=JSON.parse(m.text)}catch{}past=[];loaded=false;init(d);loaded=true;if(!d)render()});

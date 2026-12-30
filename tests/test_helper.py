@@ -55,10 +55,13 @@ for plan in plans:
     for track, wanted in zip(song.tracks, plan["tracks"]):
         assert track.audio == (wanted["type"] == "audio") and len(track.clips) == len(wanted["clips"])
         for c, w in zip(track.clips, wanted["clips"]):
-            assert c.start_time == w["beat"] and abs(c.length - w["beats"]) < 0.001 and c.name == w["name"] and c.color
+            assert c.start_time == w["beat"] and abs(c.length - w["beats"]) < 0.001 and c.name == w["name"] and c.color == track.color == wanted["color"]
+    assert len({t.color for t in song.tracks}) == len(song.tracks), "two tracks share a color"
     assert [(c.time, c.name) for c in song.cue_points] == [(l["beat"], l["name"]) for l in plan["locators"]]
 print(len(plans), "plans created exactly, last one in", ticks / 10, "seconds of ticks:", status["text"])
 
+assert "HELPER='%s'" % helper.VERSION in (root / "web/page/index.html").read_text(encoding="utf-8")
+assert json.loads((root / "plugin.json").read_text())["version"] == helper.VERSION
 song = Song(); song.cue_points = [Cue(plans[0]["locators"][2]["beat"], "mine")]; status, *_ = run(plans[0], song)
 assert "mine" in [c.name for c in song.cue_points] and "left as they were" in status["text"]
 status, *_ = run(plans[0], Song(limit=4)); assert "4 tracks" in status["text"] and status["state"] == "done", status
